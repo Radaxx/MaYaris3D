@@ -2,11 +2,11 @@
 {
 const $ = id => document.getElementById(id), stage = $('stage'), app = $('app');
 const byId = Object.fromEntries(PARTS.map(p => [p.id, p])), sysOf = Object.fromEntries(SYS.map(s => [s[0], s]));
-const insec = t => String(t).replace(/ (?=[:;?!»%])/g, '\u00a0').replace(/« /g, '«\u00a0').replace(/(\d) (?=(?:L|mm|cm|N·m|°C|bar|h|min|km|V|A|Ah)(?![\wÀ-ÿ]))/g, '$1\u00a0'); // espaces insécables
+const insec = t => String(t).replace(/(\dW)-(?=\d)/g, '$1\u2011').replace(/ (?=[:;?!»%])/g, '\u00a0').replace(/« /g, '«\u00a0').replace(/(\d) (?=(?:L|mm|cm|N·m|°C|bar|h|min|km|V|A|Ah)(?![\wÀ-ÿ]))/g, '$1\u00a0'); // espaces insécables
 const esc = t => insec(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const norm = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, ' ');
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-const S = { sel: null, circuit: null, iso: null, hidden: new Set(), off: new Set(), open: new Set(['alimentation']), tab: 'p', q: '', view: 'ext', op: .26, ex: 0, hood: 0, xray: false, run: false, names: false, color: '#f4f5f5', guide: null, pret: '' };
+const S = { sel: null, circuit: null, iso: null, hidden: new Set(), off: new Set(), open: new Set(), defil: {}, tab: 'g', q: '', view: 'ext', op: .26, ex: 0, hood: 0, xray: false, run: false, names: false, color: '#f4f5f5', guide: null, pret: '' };
 const INNER = ['cache', 'couvreculasse', 'culasse', 'bloc', 'joint', 'carterdist', 'carterhuile', 'collecteur'];
 
 /* ---------- scène ---------- */
@@ -75,16 +75,16 @@ const lecteurPret = () => lecteur ??= creerLecteur({
 function quitter() { if (!S.guide) return; if (lecteur) lecteur.demonte(); S.guide = null; S.pret = ''; S.hood = 0; ctl && (ctl.minDistance = .25); barre(); }
 async function guide(id, i = -1) {
   const g = GUIDES.find(x => x.id === id); if (S.guide === g) { if (S.pret === 'oui') i < 0 ? apercu() : etape(i); return; }
-  quitter(); S.sel = S.circuit = S.iso = null; S.guide = g; S.pret = renderer ? 'charge' : 'non'; S.tab = 'g'; S.q = $('q').value = ''; S.ex = 0; S.run = S.xray = S.names = false; S.op = 1; S.view = ''; hash('guide-' + id);
-  sync(); drawList(); drawInfo(); barre(); refresh(); mobileInfo(true); if (!renderer) return; ctl.minDistance = .1; $('tip').hidden = true; fly(g.cam[0], g.cam[1], !g.cab);
+  quitter(); regler(false); S.sel = S.circuit = S.iso = null; S.guide = g; S.pret = renderer ? 'charge' : 'non'; garde(); S.tab = 'g'; S.ex = 0; S.run = S.xray = S.names = false; S.op = 1; S.view = ''; hash('guide-' + id);
+  sync(); drawList(); drawInfo(); barre(); refresh(); if (!renderer) return; ctl.minDistance = .1; $('tip').hidden = true; fly(g.cam[0], g.cam[1], !g.cab);
   try { await chargerOutils(); if (S.guide !== g) return; await new Promise(r => setTimeout(r, 30)); if (S.guide !== g) return; lecteurPret().monte(g); S.pret = 'oui'; } catch (e) { if (S.guide !== g) return; console.error(e); S.pret = 'erreur'; drawInfo(); return; }
   i < 0 ? apercu() : etape(i);
 }
 function apercu() { lecteur.apercu(); drawInfo(); barre(); }
-function etape(i) { const n = S.guide.etapes.length; if (S.pret !== 'oui' || i < 0) return; if (i >= n) return apercu(); lecteur.va(i); drawInfo(); barre(); mobileInfo(true); }
+function etape(i) { const n = S.guide.etapes.length; if (S.pret !== 'oui' || i < 0) return; if (i >= n) return apercu(); lecteur.va(i); drawInfo(); barre(); }
 function barre() {
   const on = !!S.guide && !!lecteur && lecteur.i >= 0; app.classList.toggle('guide', !!S.guide); $('player').hidden = !on; if (!on) return;
-  const n = S.guide.etapes.length, i = lecteur.i; $('gplay').textContent = lecteur.joue ? 'Pause' : lecteur.avance() > .99 ? 'Revoir' : 'Lire'; $('gn').textContent = `Étape ${i + 1} sur ${n}`; $('gnext').firstElementChild.textContent = i === n - 1 ? 'Terminer' : 'Suivant'; document.querySelector('[data-do=gprev]').disabled = !i;
+  const n = S.guide.etapes.length, i = lecteur.i; $('gplay').textContent = lecteur.joue ? 'Pause' : lecteur.avance() > .99 ? 'Revoir' : 'Lire'; $('gnext').textContent = i === n - 1 ? 'Terminer' : 'Étape suivante'; document.querySelector('[data-do=gprev]').disabled = !i;
 }
 /* ---------- états des pièces ---------- */
 const focusSet = () => S.circuit ? new Set(S.circuit.w.flatMap(w => [w[0], w[1]])) : S.sel ? new Set([S.sel]) : null;
@@ -129,8 +129,8 @@ function wires() {
 }
 /* ---------- caméra ---------- */
 const VIEWS = {
-  ext: ['Extérieur', [4.45, 1.95, 4.1], [.12, .62, 0]], bay: ['Sous le capot', [3.55, 2.35, -.25], [1.4, .55, -.03]], eng: ['Moteur seul', [2.62, 1.2, 1.15], [1.48, .53, .06]],
-  cab: ['Poste de conduite', [-.44, 1.29, -.13], [.62, .84, -.15]], und: ['Dessous', [1.9, -3.5, 2.2], [0, .3, 0]], rear: ['Arrière', [-4.3, 2.05, -3.9], [.0, .62, 0]],
+  ext: ['Extérieur', [4.45, 1.95, 4.1], [.12, .62, 0]], bay: ['Sous le capot', [3.55, 2.35, -.25], [1.4, .55, -.03]], eng: ['Moteur', [2.62, 1.2, 1.15], [1.48, .53, .06]],
+  cab: ['Habitacle', [-.44, 1.29, -.13], [.62, .84, -.15]], und: ['Dessous', [1.9, -3.5, 2.2], [0, .3, 0]], rear: ['Arrière', [-4.3, 2.05, -3.9], [.0, .62, 0]],
 };
 function fly(pos, tgt, fit = true) {
   const a = cam.aspect, k = fit ? Math.max(1, 1.28 / a) : 1, to = V(...tgt), p = V(...pos).sub(to).multiplyScalar(k).add(to);
@@ -185,22 +185,28 @@ const lab = $('labels');
 function labels() {
   const f = focusSet(), ids = f ? [...f] : S.names ? PARTS.map(p => p.id) : []; const w = stage.clientWidth, h = stage.clientHeight, used = [];
   const src = S.guide ? lecteur ? lecteur.etiquettes().map(([v, n]) => [v, n, 1]) : [] : ids.filter(shown).map(id => [at3(id), id]);
-  const list = src.map(([p, id, g]) => { const v = p.project(cam); return { id, g, x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * h, z: v.z }; }).filter(l => l.z < 1 && l.x > 0 && l.x < w && l.y > 50 && l.y < h - 60).sort((a, b) => (b.id === S.sel) - (a.id === S.sel) || a.z - b.z);
+  const list = src.map(([p, id, g]) => { const v = p.project(cam); return { id, g, x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * h, z: v.z }; }).filter(l => l.z < 1 && l.x > 0 && l.x < w && l.y > 50 && l.y < h - 14).sort((a, b) => (b.id === S.sel) - (a.id === S.sel) || a.z - b.z);
   while (lab.children.length < list.length) lab.append(document.createElement('b'));
   [...lab.children].forEach((el, i) => {
-    const l = list[i]; if (!l) { el.hidden = true; return; } const n = l.g ? l.id : byId[l.id].n.replace(/ \(.*/, ''), tw = n.length * 7 + 16, x = clamp(l.x + 10, 4, w - tw - 4); let y = l.y - 28;
-    const hit = () => used.some(u => x < u[0] + u[2] && x + tw > u[0] && y < u[1] + 25 && y + 25 > u[1]);
-    if (f || l.g) for (let k = 0; k < 8 && hit(); k++) y += 26; if (hit()) { el.hidden = true; return; }
+    const l = list[i]; if (!l) { el.hidden = true; return; } const n = l.g ? l.id : byId[l.id].n.replace(/ \(.*/, ''), tw = n.length * 7.9 + 18, x = clamp(l.x + 10, 4, w - tw - 4); let y = l.y - 32;
+    const hit = () => used.some(u => x < u[0] + u[2] && x + tw > u[0] && y < u[1] + 29 && y + 29 > u[1]);
+    if (f || l.g) for (let k = 0; k < 8 && hit(); k++) y += 30; if (hit()) { el.hidden = true; return; }
     used.push([x, y, tw]); el.hidden = false; el.textContent = n; el.className = l.id === S.sel ? 'on' : ''; el.style.transform = `translate(${x}px,${y}px)`;
   });
 }
 /* ---------- interface ---------- */
 const EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
-const partBtn = (p, extra = '') => `<button class="part" data-part="${p.id}" aria-current="${S.sel === p.id}">${esc(p.n)}${extra ? `<small>${esc(extra)}</small>` : ''}</button>`;
-const guideBtn = g => `<button class="gd" data-guide="${g.id}" aria-current="${S.guide === g}"><b>${esc(g.n)}</b><span>${g.duree}, ${g.niveau.toLowerCase()}</span></button>`;
+const partBtn = (p, extra = '', du = '') => `<button class="lig" data-part="${p.id}"${du}><b>${esc(p.n)}</b>${extra ? `<small>${esc(extra)}</small>` : ''}</button>`;
+const guideBtn = g => `<button class="lig" data-guide="${g.id}"><b>${esc(g.n)}</b><small>${g.niveau}</small><em>${esc(g.duree.replace(/,? ou .*/, ''))}</em></button>`;
+const phrases = t => `<div class="txt">${String(t).split(/(?<=[.!?]) (?=[A-ZÀ-Ý«])/).map(x => `<p>${esc(x)}</p>`).join('')}</div>`; // une phrase par ligne : plus facile à suivre les mains occupées
+const puces = L => `<ul class="pts">${L.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`, attention = (t, n = 'Attention') => `<div class="warn"><b>${n}</b>${esc(t)}</div>`;
+const valeurs = L => { const u = new Set(L.map(r => r[2])).size === 1 && L[0][2]; return `<dl class="vals">${L.map(r => `<div><dt>${esc(r[0])}</dt><dd>${esc(r[1])}${u || !r[2] ? '' : `<small>${esc(SRC[r[2]][2])}</small>`}</dd></div>`).join('')}</dl>${u ? `<p class="src1">Source : ${esc(SRC[u][2])}</p>` : ''}`; };
+const sources = K => `<ul class="pts">${K.map(k => `<li><a href="${SRC[k][1]}" target="_blank" rel="noopener">${esc(SRC[k][0])}</a></li>`).join('')}</ul>`;
+const ONGLETS = { g: 'Guides', p: 'Pièces', c: 'Circuits', v: 'Ma voiture' }, haut = (quoi, txt, fin = '') => `<div class="bar"><button data-do="${quoi}">${txt}</button>${fin}</div>`, retour = () => S.q.trim() ? 'Résultats' : ONGLETS[S.tab];
+const garde = () => { if (!app.classList.contains('detail')) S.defil[S.tab] = $('list').scrollTop; }; // place dans la liste, retrouvée au retour
 const GROUPES = [['Entretien courant', 'inspection vidange air debitmetre papillon nettoyage habitacle bougies plaquettes niveaux balai balaiar pneus'], ['Dépannage', 'batterie cables roue fuites bobine ampoules fusible obd cle'], ['Mécanique plus poussée', 'courroie huileboite refroidissement disques purge tambours freinmain amortisseurs']].map(([n, l]) => [n, l.split(' ').map(i => GUIDES.find(g => g.id === i)).filter(Boolean)]);
 function drawList() {
-  const L = $('list'), q = norm(S.q.trim()); $('tabp').setAttribute('aria-selected', S.tab === 'p'); $('tabc').setAttribute('aria-selected', S.tab === 'c'); $('tabg').setAttribute('aria-selected', S.tab === 'g');
+  const L = $('list'), q = norm(S.q.trim()); for (const k in ONGLETS) $('tab' + k).setAttribute('aria-selected', S.tab === k);
   if (q) {
     const code = q.toUpperCase(), isCode = /^[PUBC]\d[0-9A-F]{0,3}$/.test(code), words = q.split(/\s+/);
     const hits = PARTS.map(p => {
@@ -208,83 +214,88 @@ function drawList() {
       const n = norm(p.n), all = norm([p.n, p.loc, p.role, p.sym || '', sysOf[p.s][1], (p.dtc || '').split(' ').map(d => DTC[d] || '').join(' ')].join(' ')); return words.every(w => all.includes(w)) && [words.every(w => n.includes(w)) ? 2 : 1, p, p.loc];
     }).filter(Boolean).sort((a, b) => b[0] - a[0]);
     const gs = isCode ? [] : GUIDES.filter(g => { const t = norm([g.n, g.t, ...g.pieces].join(' ')); return words.every(w => t.includes(w)); });
-    L.innerHTML = gs.map(guideBtn).join('') + hits.map(h => partBtn(h[1], h[2])).join('') || (gs.length ? '' : `<p class="none">${isCode ? `Le code ${esc(code)} n'est rattaché à aucune pièce ici. Un lecteur OBD ou un garage pourra le préciser.` : "Aucune pièce trouvée. Essayez un autre mot, par exemple « démarrage » ou « fuite »."}</p>`); return;
+    L.innerHTML = (gs.length ? `<h2>Guides</h2>${gs.map(guideBtn).join('')}` : '') + (hits.length ? `<h2>Pièces</h2>${hits.map(h => partBtn(h[1], h[2])).join('')}` : '') || (gs.length ? '' : `<p class="none">${isCode ? `Le code ${esc(code)} n'est rattaché à aucune pièce ici. Un lecteur OBD ou un garage pourra le préciser.` : "Aucune pièce trouvée. Essayez un autre mot, par exemple « démarrage » ou « fuite »."}</p>`); return;
   }
-  L.innerHTML = S.tab === 'g' ? GROUPES.map(([n, l]) => `<h3 class="gg">${n}</h3>${l.map(guideBtn).join('')}`).join('') : S.tab === 'c' ? CIRCUITS.map(c => `<button class="circ" data-circuit="${c.id}" aria-current="${S.circuit === c}"><i style="background:${c.c}"></i><b>${esc(c.n)}</b><span>${esc(c.t)}</span></button>`).join('')
-    : SYS.map(([id, n, c]) => { const ps = PARTS.filter(p => p.s === id), o = S.open.has(id); return `<div class="sys"><button data-open="${id}" aria-expanded="${o}"><i style="background:${c}"></i>${esc(n)}<small>${ps.length}</small></button><button class="eye" data-eye="${id}" aria-pressed="${!S.off.has(id)}" aria-label="Afficher ${esc(n)}">${EYE}</button></div>${o ? ps.map(p => partBtn(p)).join('') : ''}`; }).join('') + (S.hidden.size ? '<button class="act" data-do="all">Réafficher les pièces masquées</button>' : '');
+  L.innerHTML = S.tab === 'g' ? GROUPES.map(([n, l]) => `<h2>${n}</h2>${l.map(guideBtn).join('')}`).join('') : S.tab === 'c' ? CIRCUITS.map(c => `<button class="lig" data-circuit="${c.id}"><b>${esc(c.n)}</b><small>${esc(c.t)}</small></button>`).join('') : S.tab === 'v' ? voiture()
+    : (S.hidden.size ? '<div class="bloc"><button class="act" data-do="all">Réafficher les pièces masquées</button></div>' : '') + SYS.map(([id, n, c]) => { const ps = PARTS.filter(p => p.s === id), o = S.open.has(id); return `<div class="sys"><button data-open="${id}" aria-expanded="${o}"><i style="background:${c}"></i>${esc(n)}<small>${ps.length}</small></button><button class="eye" data-eye="${id}" aria-pressed="${!S.off.has(id)}" aria-label="Afficher ${esc(n)} sur la voiture" title="Afficher ou masquer sur la voiture">${EYE}</button></div>${o ? `<div class="sous">${ps.map(p => partBtn(p)).join('')}</div>` : ''}`; }).join('');
 }
+const voiture = () => `<h2>À l'entretien</h2><div class="bloc">${valeurs([['Huile moteur', '3,6 L avec filtre, 0W-20'], ['Bougies', 'Denso FC16HR-Q8'], ['Liquide de refroidissement', '5,5 L, Super Long Life'], ['Huile de boîte', '2,4 L, GL-4 75W'], ['Carburant', '42 L, SP95'], ['Pneus', '175/65 R15 ou 195/50 R16']])}</div>
+  <h2>Moteur</h2><div class="bloc">${valeurs([['Code moteur', '2NR-FKE'], ['Cylindrée', '1 496 cm³, 4 cylindres'], ['Puissance', '82 kW à 6 000 tr/min'], ['Couple', '136 N·m à 4 400 tr/min']])}
+  ${attention("Avant une réparation, confirmez les valeurs avec votre numéro de série. Seul le dossier de presse vient directement de Toyota.")}
+  <details><summary>Fidélité du modèle 3D</summary><p>Il sert à repérer les pièces, pas à prendre des mesures : il est reconstitué d'après des photos et des schémas, sans plan coté.</p><p>L'habitacle suit les photos de presse Toyota de 2017. Votre finition peut différer.</p></details>
+  <details><summary>Toutes les sources</summary><p>Chaque fiche cite les siennes. Le manuel nord-américain fourni au départ n'est pas utilisé : il décrit une Yaris sur base Mazda.</p>${sources(Object.keys(SRC))}</details></div>`;
 const COLORS = [['#c9ced3', 'Argent'], ['#f4f5f5', 'Blanc'], ['#26292d', 'Noir'], ['#a5202a', 'Rouge'], ['#23508c', 'Bleu'], ['#6d747b', 'Gris']];
 // guide « Lire un code défaut » : du code à la pièce
 function codeRes(v) {
-  const c = v.trim().toUpperCase().replace(/O/g, '0'), puces = L => `<div class="row">${L.map(x => `<button class="act" data-code="${x}">${x}</button>`).join('')}</div>`;
-  if (c.length < 2) return `<p class="where">Une lettre et quatre caractères. Exemples :</p>${puces(['P0171', 'P0301', 'P0420'])}`;
+  const c = v.trim().toUpperCase().replace(/O/g, '0'), codes = L => `<div class="row">${L.map(x => `<button class="act" data-code="${x}">${x}</button>`).join('')}</div>`;
+  if (c.length < 2) return `<p class="soft">Une lettre et quatre caractères. Exemples :</p>${codes(['P0171', 'P0301', 'P0420'])}`;
   const L = Object.keys(DTC).filter(d => d.startsWith(c)); if (!L.length) return `<p>${c.length < 5 ? "Aucun code connu ne commence ainsi." : `Le code ${esc(c)} n'est pas dans la liste de l'application.`} Les codes P1, B, C et certains U sont propres au constructeur : un garage ou une base Toyota pourra les préciser.</p>`;
-  if (c.length < 5) return `<p class="where">${L.length > 1 ? 'Codes possibles :' : 'Code possible :'}</p>${puces(L.slice(0, 12))}`;
-  return `<p><b>${esc(c)}</b> : ${esc(DTC[c])}.</p>${PARTS.filter(p => (p.dtc || '').split(' ').includes(c)).map(p => `<button class="part" data-part="${p.id}" data-du-code="${c}">${esc(p.n)}<small>${esc(p.loc)}</small></button>`).join('')}`;
+  if (c.length < 5) return `<p class="soft">${L.length > 1 ? 'Codes possibles :' : 'Code possible :'}</p>${codes(L.slice(0, 12))}`;
+  return `<p><b>${esc(c)}</b> : ${esc(DTC[c])}.</p>${PARTS.filter(p => (p.dtc || '').split(' ').includes(c)).map(p => partBtn(p, p.loc, ` data-du-code="${c}"`)).join('')}`;
 }
 function drawInfo() {
-  const I = $('info'), p = S.sel && byId[S.sel], c = S.circuit;
+  const I = $('info'), p = S.sel && byId[S.sel], c = S.circuit, det = !!(S.guide || p || c), av = app.classList.contains('detail'), clavier = $('list').contains(document.activeElement);
+  app.classList.toggle('detail', det); if (det) $('aide').hidden = true; if (!det) { I.innerHTML = ''; if (av) $('list').scrollTop = S.defil[S.tab] || 0; return; }
   if (S.guide) {
-    const g = S.guide, i = lecteur && S.pret === 'oui' ? lecteur.i : -1, E = g.etapes[i], ul = L => `<ul class="mat">${L.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
-    const liste = `<h3>${E ? 'Toutes les étapes' : 'Étapes'}</h3><ol class="steps">${g.etapes.map((e, j) => `<li><button class="num" data-etape="${j}"${j === i ? ' aria-current="step"' : ''}><i style="font-style:normal">${j + 1}</i>${esc(e.t)}</button></li>`).join('')}</ol>`;
-    if (E) I.innerHTML = `<p class="where">${esc(g.n)}, étape ${i + 1} sur ${g.etapes.length}</p><h2>${esc(E.t)}</h2>${E.couple ? `<p class="couple">${esc(E.couple)}</p>` : ''}<p>${esc(E.d)}</p>${E.alerte ? `<p class="warn">${esc(E.alerte)}</p>` : ''}${E.code ? `<label class="codeq" for="codeq">Votre code défaut</label><input id="codeq" type="text" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="P0171"><div id="coderes" aria-live="polite">${codeRes('')}</div>` : ''}${E.o ? `<h3>À prendre</h3>${ul(E.o)}` : ''}${liste}`;
-    else I.innerHTML = `<h2>${esc(g.n)}</h2><p class="where">${g.duree}, ${g.niveau.toLowerCase()}</p><p>${esc(g.t)}</p>
-      <div class="row">${S.pret === 'oui' ? '<button class="act fort" data-etape="0">Commencer</button>' : S.pret === 'charge' ? '<button class="act fort" disabled>Chargement des outils…</button>' : S.pret === 'erreur' ? `<button class="act fort" data-guide-essai="${g.id}">Réessayer</button>` : ''}<button class="act" data-do="gfin">Fermer</button></div>
-      ${S.pret === 'erreur' ? "<p class=\"warn\">Les outils 3D n'ont pas pu se charger. Vérifiez votre connexion, puis réessayez.</p>" : ''}<p class="warn">${esc(g.avant)}</p><h3>Outils</h3>${ul(g.outils)}<h3>Pièces et produits</h3>${ul(g.pieces)}
-      ${g.valeurs ? `<h3>Valeurs</h3><dl>${g.valeurs.map(r => `<div><dt>${esc(r[0])}</dt><dd>${esc(r[1])}<small>${esc(SRC[r[2]][2])}</small></dd></div>`).join('')}</dl>` : ''}${liste}
-      <p class="warn">${esc(PRUDENCE)}</p>${g.libre ? '' : "<p class=\"where\">Votre carnet d'entretien indique à quel kilométrage faire cette opération.</p>"}<h3>Sources</h3><ul class="srcs">${g.src.map(k => `<li><a href="${SRC[k][1]}" target="_blank" rel="noopener">${esc(SRC[k][0])}</a></li>`).join('')}</ul>`;
+    const g = S.guide, n = g.etapes.length, i = lecteur && S.pret === 'oui' ? lecteur.i : -1, E = g.etapes[i];
+    if (E) I.innerHTML = `${haut('gliste', 'Toutes les étapes', '<button data-do="gfin">Quitter</button>')}<div class="etape"><div class="seg" aria-hidden="true">${g.etapes.map((e, j) => `<i${j <= i ? ' class="ok"' : ''}></i>`).join('')}</div>
+      <p class="tag">Étape ${i + 1} sur ${n}</p><h2>${esc(E.t)}</h2>${phrases(E.d)}${E.couple ? `<div class="val">Valeur à respecter<b>${esc(E.couple)}</b></div>` : ''}${E.alerte ? attention(E.alerte) : ''}
+      ${E.code ? `<label class="codeq" for="codeq">Votre code défaut</label><input id="codeq" type="text" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="P0171"><div id="coderes" aria-live="polite">${codeRes('')}</div>` : ''}${E.o ? `<h3>À prendre</h3>${puces(E.o)}` : ''}
+      <label class="coche"><input type="checkbox" id="gsuite"${lecteur.suite ? ' checked' : ''}>Enchaîner les étapes automatiquement</label></div>`;
+    else I.innerHTML = `${haut('gfin', retour())}<h2>${esc(g.n)}</h2><p class="meta"><span>Durée : <b>${esc(g.duree)}</b></span><span>Niveau : <b>${g.niveau.toLowerCase()}</b></span></p>${phrases(g.t)}
+      <div class="row">${S.pret === 'oui' ? '<button class="act fort large" data-etape="0">Commencer</button>' : S.pret === 'charge' ? '<button class="act fort large" disabled>Chargement des outils…</button>' : S.pret === 'erreur' ? `<button class="act fort large" data-guide-essai="${g.id}">Réessayer</button>` : ''}</div>
+      ${S.pret === 'erreur' ? attention("Vérifiez votre connexion, puis réessayez.", "Les outils 3D n'ont pas pu se charger") : ''}${attention(g.avant, 'Avant de commencer')}<h3>Outils</h3>${puces(g.outils)}<h3>Pièces et produits</h3>${puces(g.pieces)}
+      <h3>Les ${n} étapes</h3><ol class="pas">${g.etapes.map((e, j) => `<li><button data-etape="${j}"><i>${j + 1}</i>${esc(e.t)}</button></li>`).join('')}</ol>
+      ${g.valeurs ? `<h3>Valeurs utiles</h3>${valeurs(g.valeurs)}` : ''}
+      <details><summary>Précautions et sources</summary><p>${esc(PRUDENCE)}</p>${g.libre ? '' : "<p>Votre carnet d'entretien indique à quel kilométrage faire cette opération.</p>"}${sources(g.src)}</details>`;
   } else if (p) {
-    const s = sysOf[p.s], hit = norm(S.q.trim()).toUpperCase();
-    I.innerHTML = `<div class="tag"><i style="background:${s[2]}"></i>${esc(s[1])}</div><h2>${esc(p.n)}</h2><p class="where">${esc(p.loc)}${p.a ? '. Position approchée sur le modèle.' : ''}</p><p>${esc(p.role)}</p>
-    <div class="row"><button class="act" data-do="iso" aria-pressed="${!!(S.iso && S.iso.size === 1)}">Isoler</button><button class="act" data-do="hide">Masquer</button><button class="act" data-do="close">Fermer</button></div>
-    ${(() => { const gs = GUIDES.filter(g => g.p.includes(p.id)); return gs.length ? `<h3>Guide animé</h3><div class="row">${gs.map(g => `<button class="act" data-guide="${g.id}">${esc(g.n)}</button>`).join('')}</div>` : ''; })()}
-    ${p.sp ? `<h3>Valeurs</h3><dl>${p.sp.map(r => `<div><dt>${esc(r[0])}</dt><dd>${esc(r[1])}<small>${esc(SRC[r[2]][2])}</small></dd></div>`).join('')}</dl>${p.sp.some(r => r[2] === 'at' && r[1].includes('N·m')) ? '<p class="warn">Couple issu d\'une base d\'atelier indépendante. Confirmez-le dans la documentation Toyota avant de serrer.</p>' : ''}` : ''}
-    ${p.note ? `<p class="warn">${esc(p.note)}</p>` : ''}${p.sym ? `<h3>En cas de panne</h3><p>${esc(p.sym)}</p>` : ''}
-    ${p.dtc ? `<h3>Codes défaut liés</h3><ul class="codes">${p.dtc.split(' ').map(d => `<li class="${hit.length > 2 && d.startsWith(hit) ? 'hit' : ''}"><b>${d}</b><span>${esc(DTC[d] || '')}</span></li>`).join('')}</ul>` : ''}
-    ${(() => { const cs = CIRCUITS.filter(k => k.w.some(w => w[0] === p.id || w[1] === p.id)); return cs.length ? `<h3>Circuits</h3><div class="row">${cs.map(k => `<button class="act" data-circuit="${k.id}">${esc(k.n)}</button>`).join('')}</div>` : ''; })()}
-    <h3>Sources</h3>${p.src ? `<ul class="srcs">${p.src.map(k => `<li><a href="${SRC[k][1]}" target="_blank" rel="noopener">${esc(SRC[k][0])}</a></li>`).join('')}</ul>` : '<p class="where">Aucune source propre à votre version pour cette pièce : rôle général et position indicative.</p>'}`;
-  } else if (c) {
-    I.innerHTML = `<div class="tag"><i style="background:${c.c}"></i>Circuit</div><h2>${esc(c.n)}</h2><p>${esc(c.t)}</p><div class="row"><button class="act" data-do="close">Fermer</button></div><h3>Étapes</h3><ul class="steps">${c.w.map((w, i) => `<li><button data-step="${i}"><b>${esc(byId[w[0]].n)} → ${esc(byId[w[1]].n)}</b><span>${esc(w[2])}</span></button></li>`).join('')}</ul><p class="warn">Les tracés montrent les liaisons entre pièces. Ils ne suivent pas le passage réel des faisceaux.</p>`;
-  } else I.innerHTML = `<h2>Yaris III phase 3</h2><p>1.5 VVT-iE essence, boîte manuelle 6 rapports, 5 portes, 2019. Touchez une pièce pour ouvrir sa fiche.</p>
-    <h3>Votre moteur</h3><dl>${[['Code', '2NR-FKE'], ['Cylindrée', '1 496 cm³, 4 cylindres'], ['Puissance', '82 kW à 6 000 tr/min'], ['Couple', '136 N·m à 4 400 tr/min']].map(r => `<div><dt>${r[0]}</dt><dd>${r[1]}</dd></div>`).join('')}</dl>
-    <h3>À l'entretien</h3><dl>${[['Huile moteur', '3,6 L avec filtre, 0W-20'], ['Bougies', 'Denso FC16HR-Q8'], ['Refroidissement', '5,5 L, Super Long Life'], ['Huile de boîte', '2,4 L, GL-4 75W'], ['Réservoir', '42 L, SP95'], ['Pneus', '175/65 R15 ou 195/50 R16']].map(r => `<div><dt>${r[0]}</dt><dd>${r[1]}</dd></div>`).join('')}</dl><p style="margin-top:12px"><button class="act" id="versg">Voir les guides animés</button></p>
-    <h3>Couleur</h3><div class="sw">${COLORS.map(k => `<button data-color="${k[0]}" style="--c:${k[0]}" aria-label="${k[1]}" aria-pressed="${S.color === k[0]}"></button>`).join('')}</div>
-    <h3>D'où viennent ces données</h3><p>Le manuel que vous aviez fourni décrit une Yaris nord-américaine sur base Mazda. Ses valeurs ne sont plus utilisées. Chaque fiche cite désormais ses sources.</p><ul class="srcs">${Object.values(SRC).map(k => `<li><a href="${k[1]}" target="_blank" rel="noopener">${esc(k[0])}</a></li>`).join('')}</ul>
-    <p class="warn">Seul le dossier de presse vient directement de Toyota. Avant une réparation, confirmez les valeurs avec votre numéro de série.</p>
-    <p class="where">Modèle reconstitué d'après des photos et des schémas, sans plan coté. L'habitacle suit les photos de presse Toyota de 2017 ; l'équipement de votre finition peut différer. Il sert à repérer les pièces, pas à prendre des mesures.</p>`;
-  I.scrollTop = 0;
+    const s = sysOf[p.s], hit = norm(S.q.trim()).toUpperCase(), gs = GUIDES.filter(g => g.p.includes(p.id)), cs = CIRCUITS.filter(k => k.w.some(w => w[0] === p.id || w[1] === p.id));
+    I.innerHTML = `${haut('close', retour())}<p class="tag"><i style="background:${s[2]}"></i>${esc(s[1])}</p><h2>${esc(p.n)}</h2>${phrases(p.role)}
+    <h3>Où la trouver</h3><p>${esc(p.loc)}.${p.a ? ' <span class="soft">Position approchée sur le modèle.</span>' : ''}</p>
+    <div class="row"><button class="act" data-do="iso" aria-pressed="${!!(S.iso && S.iso.size === 1)}">Voir la pièce seule</button><button class="act" data-do="hide">Masquer</button></div>
+    ${p.note ? attention(p.note, 'À savoir') : ''}${p.sym ? `<h3>En cas de panne</h3><p>${esc(p.sym)}</p>` : ''}
+    ${gs.length ? `<h3>${gs.length > 1 ? 'Guides liés' : 'Guide lié'}</h3><div class="lies">${gs.map(guideBtn).join('')}</div>` : ''}
+    ${p.sp ? `<h3>Valeurs</h3>${valeurs(p.sp)}${p.sp.some(r => r[2] === 'at' && r[1].includes('N·m')) ? attention("Ce couple vient d'une base d'atelier indépendante. Confirmez-le dans la documentation Toyota avant de serrer.", 'À confirmer') : ''}` : ''}
+    ${p.dtc ? `<h3>Codes défaut</h3><ul class="codes">${p.dtc.split(' ').map(d => `<li class="${hit.length > 2 && d.startsWith(hit) ? 'hit' : ''}"><b>${d}</b><span>${esc(DTC[d] || '')}</span></li>`).join('')}</ul>` : ''}
+    ${cs.length ? `<h3>Circuits électriques</h3><div class="row" style="margin-top:0">${cs.map(k => `<button class="act" data-circuit="${k.id}">${esc(k.n)}</button>`).join('')}</div>` : ''}
+    <details><summary>Sources</summary>${p.src ? sources(p.src) : '<p>Aucune source propre à votre version : rôle général et position indicative.</p>'}</details>`;
+  } else I.innerHTML = `${haut('close', retour())}<p class="tag"><i style="background:${c.c}"></i>Circuit</p><h2>${esc(c.n)}</h2>${phrases(c.t)}<h3>Le trajet, pas à pas</h3><ol class="pas">${c.w.map((w, i) => `<li><button data-step="${i}"${S.step === i ? ' aria-current="step"' : ''}><i>${i + 1}</i>${esc(w[2])}<span class="soft">${esc(byId[w[0]].n)} → ${esc(byId[w[1]].n)}</span></button></li>`).join('')}</ol><p class="src1">Les traits relient les pièces entre elles. Ils ne suivent pas le passage réel des fils.</p>`;
+  I.scrollTop = 0; if (clavier) I.querySelector('.bar button').focus({ preventScroll: true });
 }
 function sync() {
   $('op').value = S.op * 100; $('ex').value = S.ex * 100; [['hood', S.hood], ['xray', S.xray], ['run', S.run], ['names', S.names]].forEach(([k, v]) => $(k).setAttribute('aria-pressed', !!v));
+  $('coul').innerHTML = COLORS.map(k => `<button data-color="${k[0]}" style="--c:${k[0]}" aria-label="${k[1]}" aria-pressed="${S.color === k[0]}"></button>`).join('');
+  $('vues').innerHTML = (S.view ? '' : '<option value="" selected>Vue libre</option>') + Object.entries(VIEWS).map(([k, v]) => `<option value="${k}"${S.view === k ? ' selected' : ''}>${v[0]}</option>`).join('');
   $('views').innerHTML = Object.entries(VIEWS).map(([k, v]) => `<button data-view="${k}" aria-pressed="${S.view === k}">${v[0]}</button>`).join('');
 }
-const phone = matchMedia('(max-width:620px)'), mobileInfo = on => { if (!phone.matches) return; app.classList.toggle('show-info', on); $('tabinfo').setAttribute('aria-selected', on); if (on) { $('tabp').setAttribute('aria-selected', false); $('tabc').setAttribute('aria-selected', false); $('tabg').setAttribute('aria-selected', false); } };
 function hash(id) { try { history.replaceState(null, '', id ? '#' + id : location.pathname + location.search); } catch (e) {} }
 function select(id, move = true) {
-  quitter();
+  if (id && matchMedia('(max-width:900px)').matches) regler(false); garde(); quitter();
   S.sel = id; if (id) { S.circuit = null; S.hidden.delete(id); if (S.op > .07) S.op = .07; if (S.iso && !S.iso.has(id)) S.iso = null; S.open.add(byId[id].s); if (!S.iso) { S.op = .07; S.view = ''; } sync(); }
-  drawList(); drawInfo(); refresh(); if (id) { mobileInfo(true); if (move && renderer) focusPart(id); document.querySelector('.part[aria-current=true]')?.scrollIntoView({ block: 'nearest' }); }
+  drawList(); drawInfo(); refresh(); if (id) { if (move && renderer) focusPart(id); }
   hash(id);
 }
 function circuit(id) {
-  quitter();
+  garde(); quitter();
   hash();
-  S.circuit = CIRCUITS.find(c => c.id === id); S.sel = null; S.iso = null; S.step = -1; S.view = ''; S.tab = 'c'; S.q = $('q').value = ''; S.op = Math.min(S.op || .1, .1); sync(); drawList(); drawInfo(); refresh(); mobileInfo(true); if (!renderer) return;
+  S.circuit = CIRCUITS.find(c => c.id === id); S.sel = null; S.iso = null; S.step = -1; S.view = ''; S.tab = 'c'; S.q = $('q').value = ''; S.op = Math.min(S.op || .1, .1); sync(); drawList(); drawInfo(); refresh(); if (!renderer) return;
   const b = new THREE.Box3(); focusSet().forEach(k => b.expandByPoint(at3(k))); const c = b.getCenter(V(0, 0, 0)), d = clamp(b.getSize(V(0, 0, 0)).length() * 1.75, 1.9, 6.6); fly(c.clone().add(V(.62, .55, -.62).normalize().multiplyScalar(d)).toArray(), c.toArray());
 }
-function finGuide() { quitter(); S.tab = 'g'; hash(); S.hidden.clear(); if (renderer) setView('ext'); else sync(); drawList(); drawInfo(); mobileInfo(false); }
+function vue(v) { quitter(); S.sel = S.circuit = null; hash(); setView(v); drawList(); drawInfo(); }
+function regler(on = $('tools').hidden) { $('tools').hidden = !on; $('regl').setAttribute('aria-expanded', on); }
+function finGuide() { quitter(); S.tab = 'g'; hash(); S.hidden.clear(); if (renderer) setView('ext'); else sync(); drawList(); drawInfo(); }
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.code) { const q = $('codeq'); q.value = d.code; $('coderes').innerHTML = codeRes(d.code); return; }
   if (d.part) { if (d.duCode) S.q = $('q').value = d.duCode; select(d.part); } else if (d.circuit) circuit(d.circuit); else if (d.guide) guide(d.guide); else if (d.guideEssai) { S.guide = null; guide(d.guideEssai); } else if (d.etape) etape(+d.etape);
-  else if (d.do === 'gprev') etape(lecteur.i - 1); else if (d.do === 'gnext') etape(lecteur.i + 1); else if (d.do === 'gplay') { lecteur.rejoue(); barre(); } else if (d.do === 'gfin') finGuide();
-  else if (d.view) { quitter(); S.sel = S.circuit = null; hash(); setView(d.view); drawList(); drawInfo(); }
+  else if (d.do === 'gprev') etape(lecteur.i - 1); else if (d.do === 'gnext') etape(lecteur.i + 1); else if (d.do === 'gplay') { lecteur.rejoue(); barre(); } else if (d.do === 'gfin') finGuide(); else if (d.do === 'gliste') apercu();
+  else if (d.view) vue(d.view);
   else if (d.open) { S.open.has(d.open) ? S.open.delete(d.open) : S.open.add(d.open); drawList(); } else if (d.eye) { S.off.has(d.eye) ? S.off.delete(d.eye) : S.off.add(d.eye); drawList(); refresh(); }
-  else if (d.color) { S.color = d.color; if (S.op < .5) S.op = .6; sync(); const y = $('info').scrollTop; drawInfo(); $('info').scrollTop = y; refresh(); }
-  else if (d.step) { S.step = +d.step; refresh(); const w = S.circuit.w[S.step], a = at3(w[0]), c = at3(w[1]), m = a.clone().lerp(c, .5); fly(m.clone().add(V(.6, .6, -.5).normalize().multiplyScalar(clamp(a.distanceTo(c) * 2.4, 1.1, 6))).toArray(), m.toArray()); }
-  else if (d.do === 'close') { S.sel = S.circuit = S.iso = null; if (!S.op) S.op = .1; S.op = Math.max(S.op, .2); sync(); select(null); mobileInfo(false); drawList(); } else if (d.do === 'hide') { S.hidden.add(S.sel); S.iso = null; S.op = Math.max(S.op, .2); sync(); select(null); mobileInfo(false); drawList(); }
+  else if (d.color) { S.color = d.color; if (S.op < .5) S.op = .6; sync(); refresh(); $('coul').querySelector('[aria-pressed=true]').focus(); }
+  else if (d.step) { S.step = +d.step; refresh(); $('info').querySelectorAll('[data-step]').forEach(x => x === b ? x.setAttribute('aria-current', 'step') : x.removeAttribute('aria-current')); const w = S.circuit.w[S.step], a = at3(w[0]), c = at3(w[1]), m = a.clone().lerp(c, .5); fly(m.clone().add(V(.6, .6, -.5).normalize().multiplyScalar(clamp(a.distanceTo(c) * 2.4, 1.1, 6))).toArray(), m.toArray()); }
+  else if (d.do === 'close') { S.sel = S.circuit = S.iso = null; if (!S.op) S.op = .1; S.op = Math.max(S.op, .2); sync(); select(null); drawList(); } else if (d.do === 'hide') { S.hidden.add(S.sel); S.iso = null; S.op = Math.max(S.op, .2); sync(); select(null); drawList(); }
   else if (d.do === 'all') { S.hidden.clear(); drawList(); refresh(); } else if (d.do === 'iso') { S.iso = S.iso && S.iso.size === 1 ? null : new Set([S.sel]); S.op = S.iso ? 0 : .1; S.view = ''; sync(); drawInfo(); refresh(); if (renderer) focusPart(S.sel); }
-  else if (b.id === 'versg') { S.tab = 'g'; S.q = $('q').value = ''; mobileInfo(false); drawList(); } else if (b.id === 'tabp' || b.id === 'tabc' || b.id === 'tabg') { S.tab = b.id.slice(3); S.q = $('q').value = ''; mobileInfo(false); drawList(); } else if (b.id === 'tabinfo') mobileInfo(true);
+  else if (/^tab[gpcv]$/.test(b.id)) { S.tab = b.id.slice(3); S.q = $('q').value = ''; drawList(); $('list').scrollTop = 0; } else if (b.id === 'regl') regler(); else if (b.id === 'regl2') { regler(false); $('regl').focus(); }
   else if (b.id === 'hood') { S.hood = S.hood ? 0 : 1; if (S.op < .1) S.op = .15; sync(); refresh(); } else if (b.id === 'xray') { S.xray = !S.xray; sync(); refresh(); } else if (b.id === 'names') { S.names = !S.names; sync(); dirty = true; }
   else if (b.id === 'run') { S.run = !S.run; if (S.run) { S.xray = true; if (!P3.pistons) return; if (S.view !== 'eng') { S.sel = S.circuit = null; hash(); setView('eng'); drawList(); drawInfo(); } } sync(); refresh(); }
 });
@@ -292,8 +303,8 @@ $('op').addEventListener('input', e => { S.op = e.target.value / 100; refresh();
 $('ex').addEventListener('change', () => { if (S.view !== 'eng') return; const [, p, t] = VIEWS.eng, k = 1 + S.ex * 1.1, c = [t[0], t[1] + S.ex * .3, t[2]]; fly(p.map((v, i) => c[i] + (v - t[i]) * k), c); });
 $('q').addEventListener('input', e => { S.q = e.target.value; drawList(); }); $('q').addEventListener('keydown', e => { if (e.key === 'Enter') $('list').querySelector('[data-part],[data-guide]')?.click(); });
 document.addEventListener('input', e => { if (e.target.id === 'codeq') $('coderes').innerHTML = codeRes(e.target.value); });
-$('gsuite').addEventListener('change', e => { if (lecteur) lecteur.suite = e.target.checked; });
-addEventListener('keydown', e => { if (S.guide) { if (e.key === 'Escape') return finGuide(); if (/^Arrow(Left|Right)$/.test(e.key) && !e.target.closest('input') && lecteur && lecteur.i >= 0) { e.preventDefault(); const i = lecteur.i + (e.key === 'ArrowRight' ? 1 : -1); if (i < S.guide.etapes.length) etape(i); return; } } if (e.key === 'Escape' && (S.sel || S.circuit)) { S.iso = null; if (!S.op) S.op = .1; sync(); S.circuit = null; select(null); mobileInfo(false); } if (e.key === '/' && document.activeElement !== $('q')) { e.preventDefault(); $('q').focus(); } });
+document.addEventListener('change', e => { if (e.target.id === 'gsuite' && lecteur) lecteur.suite = e.target.checked; else if (e.target.id === 'vues' && e.target.value) vue(e.target.value); });
+addEventListener('keydown', e => { if (S.guide) { if (e.key === 'Escape') return finGuide(); if (/^Arrow(Left|Right)$/.test(e.key) && !e.target.closest('input') && lecteur && lecteur.i >= 0) { e.preventDefault(); const i = lecteur.i + (e.key === 'ArrowRight' ? 1 : -1); if (i < S.guide.etapes.length) etape(i); return; } } if (e.key === 'Escape' && !$('tools').hidden) { regler(false); $('regl').focus(); } else if (e.key === 'Escape' && (S.sel || S.circuit)) { S.iso = null; if (!S.op) S.op = .1; sync(); S.circuit = null; select(null); } if (e.key === '/' && document.activeElement !== $('q')) { e.preventDefault(); $('q').focus(); } });
 
 sync(); drawList(); drawInfo();
 if (renderer) {
@@ -305,7 +316,7 @@ if (renderer) {
   // pointage : on ignore les pièces estompées seulement si une pièce nette est touchée
   const ray = new THREE.Raycaster(), cv = renderer.domElement; let down = null;
   const hit = e => { const ici = dedans(); if (S.guide || S.op > .9 && hoodNow < .5 && !ici) return null; const r = cv.getBoundingClientRect(); ray.setFromCamera({ x: (e.clientX - r.left) / r.width * 2 - 1, y: 1 - (e.clientY - r.top) / r.height * 2 }, cam); const h = ray.intersectObjects(pick.filter(o => P3[o.userData.id].g.visible)); const o = h.find(x => x.object.material.opacity > .5) || h[0]; if (o && ici) { ray.far = o.distance - .006; const cache = ray.intersectObject(cabin, true).length; ray.far = Infinity; if (cache) return; } return o?.object.userData.id; };
-  cv.addEventListener('pointerdown', e => down = [e.clientX, e.clientY]);
+  cv.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; $('aide').hidden = true; });
   cv.addEventListener('pointerup', e => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) { const id = hit(e); if (id) select(id, false); } down = null; });
   let tick = 0; cv.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || e.buttons || e.timeStamp - tick < 40) { if (e.buttons) $('tip').hidden = true; return; } tick = e.timeStamp; const id = hit(e), t = $('tip'), r = stage.getBoundingClientRect(); t.hidden = !id; cv.style.cursor = id ? 'pointer' : 'grab'; if (id) { t.textContent = byId[id].n; t.style.left = Math.min(e.clientX - r.left + 14, r.width - t.offsetWidth - 6) + 'px'; t.style.top = e.clientY - r.top + 16 + 'px'; } });
   cv.addEventListener('pointerleave', () => $('tip').hidden = true);
