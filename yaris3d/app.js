@@ -6,7 +6,7 @@ const insec = t => String(t).replace(/(\dW)-(?=\d)/g, '$1\u2011').replace(/ (?=[
 const esc = t => insec(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const norm = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, ' ');
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-const S = { sel: null, circuit: null, iso: null, hidden: new Set(), off: new Set(), open: new Set(), defil: {}, tab: 'g', q: '', view: 'ext', op: .26, ex: 0, hood: 0, xray: false, run: false, names: false, color: '#f4f5f5', guide: null, pret: '' };
+const S = { sel: null, circuit: null, iso: null, hidden: new Set(), off: new Set(), open: new Set(), defil: {}, tab: 'g', q: '', view: 'ext', op: .26, ex: 0, hood: 0, xray: false, run: false, names: false, color: '#f4f5f5', guide: null, pret: '', carnet: null };
 const INNER = ['cache', 'couvreculasse', 'culasse', 'bloc', 'joint', 'carterdist', 'carterhuile', 'collecteur'];
 
 /* ---------- scène ---------- */
@@ -73,7 +73,7 @@ const lecteurPret = () => lecteur ??= creerLecteur({
   sale: o => { dirty = true; if (o) renderer.shadowMap.needsUpdate = true; },
   incline: (rz, rx, dy = 0) => { car.rotation.set(rx, 0, rz); car.position.copy(PIVOTC).sub(PIVOTC.clone().applyEuler(car.rotation)); car.position.y += dy; car.updateMatrixWorld(true); },
 });
-function quitter() { if (!S.guide) return; if (lecteur) lecteur.demonte(); S.guide = null; S.pret = ''; S.hood = 0; ctl && (ctl.minDistance = .25); barre(); }
+function quitter() { S.carnet = null; if (!S.guide) return; if (lecteur) lecteur.demonte(); S.guide = null; S.pret = ''; S.hood = 0; ctl && (ctl.minDistance = .25); barre(); }
 async function guide(id, i = -1) {
   const g = GUIDES.find(x => x.id === id); if (S.guide === g) { if (S.pret === 'oui') i < 0 ? apercu() : etape(i); return; }
   quitter(); regler(false); S.sel = S.circuit = S.iso = null; S.guide = g; S.pret = renderer ? 'charge' : 'non'; garde(); S.tab = 'g'; S.ex = 0; S.run = S.xray = S.names = false; S.op = 1; S.view = ''; hash('guide-' + id);
@@ -203,7 +203,7 @@ const phrases = t => `<div class="txt">${String(t).split(/(?<=[.!?]) (?=[A-ZÀ-�
 const puces = L => `<ul class="pts">${L.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`, attention = (t, n = 'Attention') => `<div class="warn"><b>${n}</b>${esc(t)}</div>`;
 const valeurs = L => { const u = new Set(L.map(r => r[2])).size === 1 && L[0][2]; return `<dl class="vals">${L.map(r => `<div><dt>${esc(r[0])}</dt><dd>${esc(r[1])}${u || !r[2] ? '' : `<small>${esc(SRC[r[2]][2])}</small>`}</dd></div>`).join('')}</dl>${u ? `<p class="src1">Source : ${esc(SRC[u][2])}</p>` : ''}`; };
 const sources = K => `<ul class="pts">${K.map(k => `<li><a href="${SRC[k][1]}" target="_blank" rel="noopener">${esc(SRC[k][0])}</a></li>`).join('')}</ul>`;
-const ONGLETS = { g: 'Guides', p: 'Pièces', c: 'Circuits', v: 'Ma voiture' }, haut = (quoi, txt, fin = '') => `<div class="bar"><button data-do="${quoi}">${txt}</button>${fin}</div>`, retour = () => S.q.trim() ? 'Résultats' : ONGLETS[S.tab];
+const ONGLETS = { g: 'Guides', e: 'Carnet', p: 'Pièces', c: 'Circuits', v: 'Voiture' }, haut = (quoi, txt, fin = '') => `<div class="bar"><button data-do="${quoi}">${txt}</button>${fin}</div>`, retour = () => S.q.trim() ? 'Résultats' : ONGLETS[S.tab];
 const garde = () => { if (!app.classList.contains('detail')) S.defil[S.tab] = $('list').scrollTop; }; // place dans la liste, retrouvée au retour
 const GROUPES = [['Entretien courant', 'inspection vidange air debitmetre papillon nettoyage habitacle bougies plaquettes niveaux balai balaiar pneus'], ['Dépannage', 'batterie cables roue fuites bobine fusible obd cle'], ['Éclairage', 'ampoules reglage renovation phare feuarriere stoplateral'], ['Mécanique plus poussée', 'courroie huileboite refroidissement disques purge tambours freinmain amortisseurs']].map(([n, l]) => [n, l.split(' ').map(i => GUIDES.find(g => g.id === i)).filter(Boolean)]);
 function drawList() {
@@ -217,7 +217,7 @@ function drawList() {
     const gs = isCode ? [] : GUIDES.filter(g => { const t = norm([g.n, g.t, ...g.pieces].join(' ')); return words.every(w => t.includes(w)); });
     L.innerHTML = (gs.length ? `<h2>Guides</h2>${gs.map(guideBtn).join('')}` : '') + (hits.length ? `<h2>Pièces</h2>${hits.map(h => partBtn(h[1], h[2])).join('')}` : '') || (gs.length ? '' : `<p class="none">${isCode ? `Le code ${esc(code)} n'est rattaché à aucune pièce ici. Un lecteur OBD ou un garage pourra le préciser.` : "Aucune pièce trouvée. Essayez un autre mot, par exemple « démarrage » ou « fuite »."}</p>`); return;
   }
-  L.innerHTML = S.tab === 'g' ? GROUPES.map(([n, l]) => `<h2>${n}</h2>${l.map(guideBtn).join('')}`).join('') : S.tab === 'c' ? CIRCUITS.map(c => `<button class="lig" data-circuit="${c.id}"><b>${esc(c.n)}</b><small>${esc(c.t)}</small></button>`).join('') : S.tab === 'v' ? voiture()
+  L.innerHTML = S.tab === 'g' ? GROUPES.map(([n, l]) => `<h2>${n}</h2>${l.map(guideBtn).join('')}`).join('') : S.tab === 'c' ? CIRCUITS.map(c => `<button class="lig" data-circuit="${c.id}"><b>${esc(c.n)}</b><small>${esc(c.t)}</small></button>`).join('') : S.tab === 'v' ? voiture() : S.tab === 'e' ? carnetListe()
     : (S.hidden.size ? '<div class="bloc"><button class="act" data-do="all">Réafficher les pièces masquées</button></div>' : '') + SYS.map(([id, n, c]) => { const ps = PARTS.filter(p => p.s === id), o = S.open.has(id); return `<div class="sys"><button data-open="${id}" aria-expanded="${o}"><i style="background:${c}"></i>${esc(n)}<small>${ps.length}</small></button><button class="eye" data-eye="${id}" aria-pressed="${!S.off.has(id)}" aria-label="Afficher ${esc(n)} sur la voiture" title="Afficher ou masquer sur la voiture">${EYE}</button></div>${o ? `<div class="sous">${ps.map(p => partBtn(p)).join('')}</div>` : ''}`; }).join('');
 }
 const voiture = () => `<h2>À l'entretien</h2><div class="bloc">${valeurs([['Huile moteur', '3,6 L avec filtre, 0W-20'], ['Bougies', 'Denso FC16HR-Q8'], ['Liquide de refroidissement', '5,5 L, Super Long Life'], ['Huile de boîte', '2,4 L, GL-4 75W'], ['Carburant', '42 L, SP95'], ['Pneus', '175/65 R15 ou 195/50 R16'], ['Freins avant', 'Disques de 280 ou 258 mm, à mesurer'], ['Freins arrière', 'Disques ou tambours, à vérifier']])}</div>
@@ -225,6 +225,117 @@ const voiture = () => `<h2>À l'entretien</h2><div class="bloc">${valeurs([['Hui
   ${attention("Avant une réparation, confirmez les valeurs avec votre numéro de série. Seul le dossier de presse vient directement de Toyota.")}
   <details><summary>Fidélité du modèle 3D</summary><p>Il sert à repérer les pièces, pas à prendre des mesures : il est reconstitué d'après des photos et des schémas, sans plan coté.</p><p>L'habitacle suit les photos de presse Toyota de 2017. Votre finition peut différer.</p></details>
   <details><summary>Toutes les sources</summary><p>Chaque fiche cite les siennes. Le manuel nord-américain fourni au départ n'est pas utilisé : il décrit une Yaris sur base Mazda.</p>${sources(Object.keys(SRC))}</details></div>`;
+/* ---------- carnet d'entretien ---------- */
+const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const nb = n => String(n).replace(/\B(?=(\d{3})+$)/g, '\u00a0'), kms = n => `${nb(n)}\u00a0km`, dateL = s => { const [a, m, j] = s.split('-').map(Number); return `${j === 1 ? '1er' : j} ${MOIS[m - 1]} ${a}`; }, moisL = s => dateL(s).replace(/^\S+ /, ''), euros = p => `${p.toFixed(2).replace(/\B(?=(\d{3})+\.)/g, '\u00a0').replace('.', ',').replace(',00', '')}\u00a0€`;
+const duree = m => m % 12 ? `${m} mois` : m === 12 ? '1 an' : `${m / 12} ans`, rythme = p => [p.km && `tous les ${kms(p.km)}`, p.mois && `${p.km ? '' : 'tous les '}${duree(p.mois)}`].filter(Boolean).join(' ou ');
+const OPDE = Object.fromEntries(CARNET.PLAN.map(o => [o.guide, o.id])); OPDE.disques = 'freinsav';
+const nomOp = o => o.n + (o.ctrl && o.id !== 'ct' ? ' : contrôle' : '');
+function quand(e) { // l'échéance en une ligne
+  if (e.etat === 'inconnu') return e.manque === 'fait' ? 'Dernière fois non notée' : e.manque === 'kmfait' ? 'Kilométrage de la dernière fois non noté' : 'Kilométrage actuel à renseigner';
+  if (e.etat === 'retard') return [e.reste != null && e.reste <= 0 && (e.reste ? `Dépassé de ${kms(-e.reste)}` : 'À faire maintenant'), e.jours != null && e.jours < 0 && `${e.reste != null && e.reste <= 0 ? 'et ' : 'Dépassé '}depuis le ${dateL(e.date)}`].filter(Boolean).join(', ');
+  return [e.reste != null && `Dans ${kms(e.reste)}`, e.date && `${e.reste != null ? 'ou ' : ''}avant le ${dateL(e.date)}`].filter(Boolean).join(', ').replace(/^a/, 'A');
+}
+const opBtn = e => `<button class="lig" data-cop="${e.o.id}"><b>${esc(nomOp(e.o))}</b><small${e.etat === 'retard' ? ' class="rouge"' : ''}>${esc(quand(e))}</small></button>`;
+const noteBtn = (n, o) => { const L = CARNET.noms(n); if (o?.id) return `<button class="lig" data-centree="${n.id}"><b>${esc([dateL(n.date), n.km != null && kms(n.km)].filter(Boolean).join(', '))}</b>${n.piece ? `<small>${esc(n.piece)}</small>` : ''}${n.prix != null ? `<em>${euros(n.prix)}</em>` : ''}</button>`; return `<button class="lig" data-centree="${n.id}"><b>${esc(L.slice(0, 2).join(', ') + (L.length > 2 ? ` et ${L.length - 2} autre${L.length > 3 ? 's' : ''}` : ''))}</b><small>${esc([dateL(n.date), n.km != null && kms(n.km)].filter(Boolean).join(', '))}</small>${n.prix != null ? `<em>${euros(n.prix)}</em>` : ''}</button>`; };
+const champ = (id, lab, attrs, val = '', aide = '') => `<div class="champ"><label for="${id}">${lab}</label><input id="${id}" ${attrs} value="${esc(val ?? '')}"${aide ? ` aria-describedby="${id}a"` : ''}>${aide ? `<small id="${id}a">${aide}</small>` : ''}</div>`;
+const lireKm = s => { const t = String(s).replace(/[\s\u00a0\u202f.]|km$/gi, ''); return t === '' ? null : /^\d{1,6}$/.test(t) ? +t : NaN; };
+const blocErreur = '<p class="erreur" role="alert" hidden></p>';
+let motCarnet = '', copie = '', ckm = null; // message après une action ; ckm : saisie du compteur en cours
+function carnetListe() {
+  const d = CARNET.d, c = CARNET.compteur(d), auj = CARNET.jour(), T = CARNET.tout(d, auj), n = CARNET.aSauver, H = CARNET.tri(d.notes), total = H.reduce((s, x) => s + (x.prix || 0), 0), vieux = c ? CARNET.ecart(c.date, auj) : 0;
+  const groupe = (k, titre, intro = '') => { const L = T.filter(e => e.etat === k); return L.length ? `<h2>${titre}</h2>${intro ? `<div class="bloc"><p class="soft">${intro}</p></div>` : ''}${L.map(opBtn).join('')}` : ''; };
+  const saisie = !c || ckm;
+  return `${motCarnet ? `<div class="bloc"><p class="info" role="status">${esc(motCarnet)}</p></div>` : ''}${CARNET.dispo ? '' : `<div class="bloc">${attention("Votre navigateur refuse d'enregistrer. Vos saisies disparaîtront à la fermeture : exportez-les avant de partir.", 'Carnet non enregistré')}</div>`}
+  <h2>Votre voiture</h2><div class="bloc">${saisie ? `${c ? '' : '<p>Entrez votre kilométrage, puis notez vos derniers entretiens. Le carnet calcule ce qui reste à faire.</p>'}<form id="kmform" novalidate>${champ('ckm', 'Kilométrage au compteur', 'type="text" inputmode="numeric" autocomplete="off" placeholder="84 000"', ckm ? ckm.km : '')}${champ('cmec', 'Première mise en circulation (facultatif)', `type="date" max="${auj}"`, ckm ? ckm.mec : d.mec, 'Case B de la carte grise.')}${blocErreur}<div class="row"><button class="act fort" type="submit">Enregistrer</button>${c ? '<button class="act" type="button" data-do="ckmx">Annuler</button>' : ''}</div></form>`
+    : `<p class="km">${kms(c.km)}</p><p class="soft">Relevé le ${dateL(c.date)}.${vieux > 90 ? ' <b class="rouge">À mettre à jour.</b>' : ''}</p><div class="row"><button class="act fort" data-noter="">Noter un entretien</button><button class="act" data-do="ckm">Changer le kilométrage</button></div>`}</div>
+  ${groupe('retard', 'À faire maintenant')}${groupe('bientot', 'Bientôt')}${groupe('inconnu', 'À renseigner', "Notez la dernière fois où c'était fait. Vos factures et le carnet papier l'indiquent.")}${groupe('ok', 'À jour')}
+  <h2>Historique</h2>${H.length ? `${H.map(n => noteBtn(n)).join('')}${total ? `<div class="bloc"><p class="soft">Total des prix notés : ${euros(total)}</p></div>` : ''}` : `<div class="bloc"><p class="soft">Rien de noté pour l'instant.</p>${c ? '' : '<div class="row"><button class="act" data-noter="">Noter un entretien</button></div>'}</div>`}
+  <h2>Sauvegarde</h2><div class="bloc"><p>Le carnet reste dans ce navigateur, sur cet appareil. Il n'est envoyé nulle part.</p><p>${n ? `<b>${n} changement${n > 1 ? 's' : ''} non sauvegardé${n > 1 ? 's' : ''}.</b> ` : ''}Exportez une copie après chaque entretien : un navigateur peut effacer ses données, surtout Safari après quelques jours sans visite.</p>
+  <div class="row"><button class="act${n ? ' fort' : ''}" data-do="cjson">Exporter une copie</button><button class="act" data-do="ccsv">Exporter pour un tableur</button><button class="act" data-do="cimp">Importer une copie</button></div><input type="file" id="cfile" accept=".json,application/json" hidden>
+  ${copie ? `<label class="codeq" for="ccopie">Copie du carnet</label><textarea id="ccopie" readonly rows="6">${esc(copie)}</textarea><div class="row"><button class="act" data-do="ccopier">Copier le texte</button></div>` : ''}
+  <p class="soft petit">Importer ajoute ce qui manque ici sans rien écraser de plus récent. Pour passer de l'ordinateur au téléphone : exportez sur l'un, importez sur l'autre.</p>
+  <details><summary>D'où viennent les intervalles</summary><p>Toyota réserve aux professionnels le calendrier de votre version exacte.</p><p>L'huile, les bougies et les filtres viennent d'un plan établi pour votre moteur. Le reste vient du calendrier européen de la Yaris précédente (2005 à 2011).</p><p>Votre carnet papier a le dernier mot : ouvrez une opération pour changer son intervalle.</p>${sources(['ye', 'y2', 'yt', 'sp'])}</details></div>`;
+}
+function carnetFiche() {
+  const C = S.carnet, d = CARNET.d, auj = CARNET.jour();
+  if (C.v === 'op') {
+    const o = CARNET.op(C.id), e = CARNET.echeance(o, d, auj), p = e.p, H = CARNET.faits(o.id, d), g = GUIDES.find(x => x.id === o.guide);
+    const cible = e.etat === 'inconnu' ? '' : [e.km != null && `à ${kms(e.km)}`, e.date && `le ${dateL(e.date)}`].filter(Boolean).join(' ou ').replace(/^à/, 'À').replace(/^l/, 'L');
+    return `${haut('cfin', 'Carnet')}<p class="tag">${{ retard: 'À faire maintenant', bientot: 'Bientôt', inconnu: 'À renseigner', ok: 'À jour' }[e.etat]}</p><h2>${esc(nomOp(o))}</h2>
+      <div class="val">${cible ? `Prochaine échéance<b>${cible}</b>${esc(quand(e))}${e.km != null && e.date ? '. La première des deux limites compte' : ''}.` : `Prochaine échéance<b>Inconnue</b>${esc(quand(e))}.`}</div>
+      ${e.neuf ? "<p class=\"soft petit\">Calcul depuis la voiture neuve, car rien n'est noté. Si c'est déjà fait, notez-le.</p>" : ''}
+      <div class="row"><button class="act fort" data-noter="${o.id}">Noter comme fait</button>${g ? `<button class="act" data-guide="${g.id}">Voir le guide 3D</button>` : ''}</div>
+      ${o.note ? attention(o.note, 'À savoir') : ''}
+      <h3>Dernières fois</h3>${H.length ? `<div class="lies">${H.map(n => noteBtn(n, o)).join('')}</div>` : '<p class="soft">Rien de noté.</p>'}
+      <h3>Intervalle</h3><p>${esc(rythme(p).replace(/^./, x => x.toUpperCase()))}${p.km1 || p.mois1 ? `. La première fois : ${[p.km1 && kms(p.km1), p.mois1 && duree(p.mois1)].filter(Boolean).join(' ou ')}` : ''}.</p>
+      ${p.perso ? '<p class="soft">Intervalle que vous avez choisi.</p>' : `<p class="src1">${o.src.length > 1 ? 'Sources' : 'Source'} : ${esc(o.src.map(k => SRC[k][2]).join(' ; '))}</p>`}
+      <details><summary>Changer l'intervalle</summary><form id="intform" novalidate><p class="soft">Recopiez celui de votre carnet papier. Laissez une case vide si elle ne s'applique pas.</p>${o.id === 'ct' ? '' : champ('ikm', 'Kilomètres', 'type="text" inputmode="numeric" autocomplete="off"', p.km ? nb(p.km) : '')}${champ('imois', 'Mois', 'type="text" inputmode="numeric" autocomplete="off"', p.mois || '')}${blocErreur}<div class="row"><button class="act fort" type="submit">Enregistrer</button>${p.perso ? '<button class="act" type="button" data-do="cdefaut">Revenir à la valeur proposée</button>' : ''}</div></form></details>
+      <details><summary>Sources</summary>${sources(o.src)}</details>`;
+  }
+  const f = C.f, neuf = !C.id;
+  return `${haut('cfin', 'Annuler')}<h2>${neuf ? 'Noter un entretien' : "Modifier l'entretien"}</h2><form id="cform" novalidate>
+    <div class="deux">${champ('fdate', 'Date', `type="date" max="${auj}" required`, f.date)}${champ('fkm', 'Kilométrage', 'type="text" inputmode="numeric" autocomplete="off"', f.km)}</div>
+    <fieldset><legend>Ce qui a été fait</legend>${CARNET.PLAN.map(o => `<label class="coche"><input type="checkbox" id="fo-${o.id}" data-fop="${o.id}"${f.ops.includes(o.id) ? ' checked' : ''}>${esc(nomOp(o))}</label>`).join('')}</fieldset>
+    ${champ('fautre', 'Autre opération', 'type="text" maxlength="120" autocomplete="off" placeholder="Batterie, balais, ampoule…"', f.autre)}${champ('fpiece', 'Pièces et produits', 'type="text" maxlength="200" autocomplete="off" placeholder="Huile 0W-20, référence du filtre…"', f.piece)}${champ('fprix', 'Prix total en euros', 'type="text" inputmode="decimal" autocomplete="off"', f.prix)}
+    <div class="champ"><label for="fnote">Note</label><textarea id="fnote" rows="3" maxlength="1000">${esc(f.note)}</textarea></div>${blocErreur}
+    <div class="row"><button class="act fort large" type="submit">Enregistrer</button>${neuf ? '' : `<button class="act" type="button" data-do="csuppr">${C.sur ? 'Confirmer la suppression' : 'Supprimer cet entretien'}</button>`}</div></form>`;
+}
+const lireForme = () => ({ date: $('fdate').value, km: $('fkm').value, ops: [...document.querySelectorAll('[data-fop]:checked')].map(x => x.dataset.fop), autre: $('fautre').value, piece: $('fpiece').value, prix: $('fprix').value, note: $('fnote').value });
+function carnet(v) { // ouvre une fiche du carnet, ou la liste si v est vide
+  if (!S.guide) garde(); const g = !!S.guide; quitter(); S.sel = S.circuit = S.iso = null; S.carnet = v || null; S.tab = 'e'; S.q = $('q').value = ''; hash(v ? '' : 'carnet'); if (v) motCarnet = '';
+  if (g) { S.hidden.clear(); renderer ? setView('ext') : sync(); } drawList(); drawInfo(); refresh(); point();
+}
+function noter(ops, autre = '') { const c = CARNET.compteur(CARNET.d), auj = CARNET.jour(); const km = c && c.date === auj ? nb(c.km) : ''; carnet({ v: 'form', auto: km, f: { date: auj, km, ops, autre, piece: '', prix: '', note: '' } }); }
+function point() { const n = CARNET.tout(CARNET.d).filter(e => e.etat === 'retard').length; $('tabe').innerHTML = `Carnet${n ? `<i class="pt" title="${n} à faire maintenant"></i><span class="cache">, ${n} à faire maintenant</span>` : ''}`; }
+const dansCarnet = g => { const o = CARNET.op(OPDE[g.id]); return `<h3>Dans votre carnet</h3><p>${o ? `${esc(nomOp(o))} : ${esc(rythme(CARNET.inter(o, CARNET.d)))}. <span class="soft">${esc(quand(CARNET.echeance(o, CARNET.d)))}.</span>` : 'Gardez une trace de cette opération.'}</p><div class="row"><button class="act" data-noter="${o ? o.id : ''}" data-autre="${o ? '' : esc(g.n)}">Noter comme fait</button></div>`; };
+function refuse(form, msg, id) { const p = form.querySelector('.erreur'); p.textContent = msg; p.hidden = false; form.querySelectorAll('[aria-invalid]').forEach(x => x.removeAttribute('aria-invalid')); if (id) { const c = $(id); (c.closest('.deux') || c.closest('.champ')).after(p); c.setAttribute('aria-invalid', 'true'); c.focus(); } }
+const DIT_KM = 'Écrivez le kilométrage en chiffres, par exemple 84 000.';
+function envoyer(form) {
+  const auj = CARNET.jour();
+  if (form.id === 'kmform') {
+    const km = lireKm($('ckm').value), mec = $('cmec').value; if (km == null || Number.isNaN(km)) return refuse(form, DIT_KM, 'ckm'); if ($('cmec').validity.badInput || mec && (!CARNET.dateOk(mec) || mec > auj)) return refuse(form, 'Cette date de mise en circulation est impossible.', 'cmec');
+    CARNET.regle({ km, kmDate: auj, mec }); const c = CARNET.compteur(CARNET.d); ckm = null; motCarnet = c.km !== km ? `Un entretien noté aujourd'hui indique ${kms(c.km)} : c'est lui qui compte.` : 'Kilométrage enregistré.'; return carnet();
+  }
+  if (form.id === 'intform') {
+    const o = CARNET.op(S.carnet.id), km = $('ikm') ? lireKm($('ikm').value) : null, m = lireKm($('imois').value); if (Number.isNaN(km)) return refuse(form, 'Écrivez un nombre de kilomètres, par exemple 15 000.', 'ikm'); if (Number.isNaN(m) || m > 240) return refuse(form, 'Écrivez un nombre de mois, 240 au plus.', 'imois'); if (!km && !m) return refuse(form, 'Remplissez au moins une case.', $('ikm') ? 'ikm' : 'imois');
+    CARNET.regle({ plan: { ...CARNET.d.plan, [o.id]: { km: km || undefined, mois: m || undefined } } }); return carnet({ v: 'op', id: o.id });
+  }
+  const f = lireForme(), km = lireKm(f.km), px = f.prix.replace(/[\s\u00a0\u202f€]/g, '').replace(',', '.');
+  if (!CARNET.dateOk(f.date) || f.date > auj) return refuse(form, f.date > auj ? 'Cette date est dans le futur.' : 'Indiquez la date.', 'fdate'); if (Number.isNaN(km)) return refuse(form, DIT_KM, 'fkm');
+  if (!f.ops.length && !f.autre.trim()) return refuse(form, 'Cochez une opération, ou écrivez-la dans « Autre opération ».', 'fautre'); if (px && !/^\d{1,6}(\.\d{1,2})?$/.test(px)) return refuse(form, 'Écrivez le prix en chiffres, par exemple 41,50.', 'fprix');
+  // une faute de frappe sur le compteur fausserait toutes les échéances : on demande de vérifier une fois
+  const autres = CARNET.d.notes.filter(n => n.id !== S.carnet.id && n.km != null).concat(CARNET.d.km != null ? [{ km: CARNET.d.km, date: CARNET.d.kmDate }] : []), faux = km != null && autres.find(n => n.date < f.date && n.km > km || n.date > f.date && n.km < km), signe = `${km}|${f.date}`;
+  if (faux && form.dataset.vu !== signe) { form.dataset.vu = signe; return refuse(form, `Vérifiez : le ${dateL(faux.date)}, le compteur était à ${kms(faux.km)}. Si votre saisie est juste, enregistrez à nouveau.`, 'fkm'); }
+  CARNET.note({ id: S.carnet.id || '', date: f.date, km, ops: f.ops, autre: f.autre.trim(), piece: f.piece.trim(), prix: px ? +px : null, note: f.note.trim() });
+  motCarnet = 'Entretien enregistré. Pensez à exporter une copie.'; carnet(); $('list').scrollTop = 0;
+}
+async function exporter(quoi) {
+  const csv = quoi === 'ccsv', data = csv ? CARNET.csv() : CARNET.json(), nom = `carnet-yaris-${CARNET.jour()}.${csv ? 'csv' : 'json'}`, t = Date.now(); let ok = false; copie = '';
+  if (window.claude?.use) { // application sur claude.ai : le téléchargement passe par elle
+    try { const dl = await Promise.race([window.claude.use('downloads'), new Promise(r => setTimeout(r, 8000, null))]); if (dl) { await dl.save({ filename: nom, data: new Blob([data], { type: csv ? 'text/csv' : 'application/json' }) }); ok = true; } } catch (e) {}
+    if (!ok) { copie = data; motCarnet = "Le fichier n'a pas été enregistré. Le texte de la copie est affiché sous « Sauvegarde »."; }
+  } else { const a = document.createElement('a'), u = URL.createObjectURL(new Blob([data], { type: csv ? 'text/csv' : 'application/json' })); a.href = u; a.download = nom; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 6e4); ok = true; }
+  if (ok) { motCarnet = `Copie créée : ${nom}`; if (!csv) { CARNET.d.exporte = t; CARNET.garde(); } } drawList(); if (copie) $('ccopie').scrollIntoView({ block: 'center' }); else $('list').scrollTop = 0;
+}
+async function importer(file) {
+  let r = null; try { if (file.size < 5e6) r = CARNET.importe(await file.text()); } catch (e) {}
+  const s = (n, un, pl) => n ? `${n} ${n > 1 ? pl : un}` : ''; motCarnet = !r ? "Ce fichier n'est pas une copie du carnet. Choisissez le fichier « carnet-yaris » en .json." : `Copie importée : ${[s(r.ajoutes, 'entretien ajouté', 'entretiens ajoutés'), s(r.modifies, 'mis à jour', 'mis à jour'), s(r.retires, 'retiré', 'retirés')].filter(Boolean).join(', ') || 'aucun nouvel entretien'}.`; ckm = null; carnet(); $('list').scrollTop = 0;
+}
+document.addEventListener('submit', e => { e.preventDefault(); envoyer(e.target); });
+document.addEventListener('input', e => { const F = e.target.closest('form'); if (F?.id === 'cform') { const C = S.carnet, k = $('fkm'); if (e.target === k) C.auto = ''; else if (e.target.id === 'fdate' && C.auto && e.target.value !== CARNET.jour()) k.value = C.auto = ''; C.f = lireForme(); } else if (F?.id === 'kmform') ckm = { km: $('ckm').value, mec: $('cmec').value }; });
+document.addEventListener('change', e => { if (e.target.id === 'cfile' && e.target.files[0]) importer(e.target.files[0]); });
+addEventListener('storage', e => { if (e.key === 'yaris-carnet') { CARNET.charge(); point(); if (S.tab === 'e' && !S.carnet && !ckm) drawList(); } }); // carnet modifié dans un autre onglet
+function clicCarnet(b, d) { // renvoie vrai si le bouton appartient au carnet
+  if (d.noter != null) noter(d.noter ? [d.noter] : [], d.autre || ''); else if (d.cop) carnet({ v: 'op', id: d.cop });
+  else if (d.centree) { const n = CARNET.d.notes.find(x => x.id === d.centree); if (n) carnet({ v: 'form', id: n.id, f: { ...n, km: n.km == null ? '' : nb(n.km), prix: n.prix == null ? '' : String(n.prix).replace('.', ',') } }); }
+  else if (d.do === 'cfin') carnet(); else if (d.do === 'ckm') { const D = CARNET.d; ckm = { km: '', mec: D.mec }; motCarnet = ''; drawList(); $('ckm').focus(); } else if (d.do === 'ckmx') { ckm = null; drawList(); }
+  else if (d.do === 'cjson' || d.do === 'ccsv') exporter(d.do); else if (d.do === 'cimp') $('cfile').click();
+  else if (d.do === 'ccopier') { const t = $('ccopie'); t.select(); navigator.clipboard?.writeText(copie).then(() => { b.textContent = 'Texte copié'; }, () => {}); }
+  else if (d.do === 'cdefaut') { const P = { ...CARNET.d.plan }; delete P[S.carnet.id]; CARNET.regle({ plan: P }); carnet({ v: 'op', id: S.carnet.id }); }
+  else if (d.do === 'csuppr') { if (!S.carnet.sur) { S.carnet.sur = 1; b.textContent = 'Confirmer la suppression'; b.classList.add('danger'); } else { CARNET.retire(S.carnet.id); motCarnet = 'Entretien supprimé.'; carnet(); } }
+  else return false; return true;
+}
 const COLORS = [['#c9ced3', 'Argent'], ['#f4f5f5', 'Blanc'], ['#26292d', 'Noir'], ['#a5202a', 'Rouge'], ['#23508c', 'Bleu'], ['#6d747b', 'Gris']];
 // guide « Lire un code défaut » : du code à la pièce
 function codeRes(v) {
@@ -235,9 +346,10 @@ function codeRes(v) {
   return `<p><b>${esc(c)}</b> : ${esc(DTC[c])}.</p>${PARTS.filter(p => (p.dtc || '').split(' ').includes(c)).map(p => partBtn(p, p.loc, ` data-du-code="${c}"`)).join('')}`;
 }
 function drawInfo() {
-  const I = $('info'), p = S.sel && byId[S.sel], c = S.circuit, det = !!(S.guide || p || c), av = app.classList.contains('detail'), clavier = $('list').contains(document.activeElement);
+  const I = $('info'), p = S.sel && byId[S.sel], c = S.circuit, det = !!(S.guide || S.carnet || p || c), av = app.classList.contains('detail'), clavier = $('list').contains(document.activeElement);
   app.classList.toggle('detail', det); if (det) $('aide').hidden = true; if (!det) { I.innerHTML = ''; if (av) $('list').scrollTop = S.defil[S.tab] || 0; return; }
-  if (S.guide) {
+  if (S.carnet) I.innerHTML = carnetFiche();
+  else if (S.guide) {
     const g = S.guide, n = g.etapes.length, i = lecteur && S.pret === 'oui' ? lecteur.i : -1, E = g.etapes[i];
     if (E) I.innerHTML = `${haut('gliste', 'Toutes les étapes', '<button data-do="gfin">Quitter</button>')}<div class="etape"><div class="seg" aria-hidden="true">${g.etapes.map((e, j) => `<i${j <= i ? ' class="ok"' : ''}></i>`).join('')}</div>
       <p class="tag">Étape ${i + 1} sur ${n}</p><h2>${esc(E.t)}</h2>${phrases(E.d)}${E.couple ? `<div class="val">Valeur à respecter<b>${esc(E.couple)}</b></div>` : ''}${E.alerte ? attention(E.alerte) : ''}
@@ -248,7 +360,8 @@ function drawInfo() {
       ${S.pret === 'erreur' ? attention("Vérifiez votre connexion, puis réessayez.", "Les outils 3D n'ont pas pu se charger") : ''}${attention(g.avant, 'Avant de commencer')}<h3>Outils</h3>${puces(g.outils)}<h3>Pièces et produits</h3>${puces(g.pieces)}
       <h3>Les ${n} étapes</h3><ol class="pas">${g.etapes.map((e, j) => `<li><button data-etape="${j}"><i>${j + 1}</i>${esc(e.t)}</button></li>`).join('')}</ol>
       ${g.valeurs ? `<h3>Valeurs utiles</h3>${valeurs(g.valeurs)}` : ''}
-      <details><summary>Précautions et sources</summary><p>${esc(PRUDENCE)}</p>${g.libre ? '' : "<p>Votre carnet d'entretien indique à quel kilométrage faire cette opération.</p>"}${sources(g.src)}</details>`;
+      ${dansCarnet(g)}
+      <details><summary>Précautions et sources</summary><p>${esc(PRUDENCE)}</p>${sources(g.src)}</details>`;
   } else if (p) {
     const s = sysOf[p.s], hit = norm(S.q.trim()).toUpperCase(), gs = GUIDES.filter(g => g.p.includes(p.id)), cs = CIRCUITS.filter(k => k.w.some(w => w[0] === p.id || w[1] === p.id));
     I.innerHTML = `${haut('close', retour())}<p class="tag"><i style="background:${s[2]}"></i>${esc(s[1])}</p><h2>${esc(p.n)}</h2>${phrases(p.role)}
@@ -282,11 +395,11 @@ function circuit(id) {
   S.circuit = CIRCUITS.find(c => c.id === id); S.sel = null; S.iso = null; S.step = -1; S.view = ''; S.tab = 'c'; S.q = $('q').value = ''; S.op = Math.min(S.op || .1, .1); sync(); drawList(); drawInfo(); refresh(); if (!renderer) return;
   const b = new THREE.Box3(); focusSet().forEach(k => b.expandByPoint(at3(k))); const c = b.getCenter(V(0, 0, 0)), d = clamp(b.getSize(V(0, 0, 0)).length() * 1.75, 1.9, 6.6); fly(c.clone().add(V(.62, .55, -.62).normalize().multiplyScalar(d)).toArray(), c.toArray());
 }
-function vue(v) { quitter(); S.sel = S.circuit = null; hash(); setView(v); drawList(); drawInfo(); }
+function vue(v) { const C = S.carnet; quitter(); S.carnet = C; S.sel = S.circuit = null; hash(); setView(v); drawList(); drawInfo(); }
 function regler(on = $('tools').hidden) { $('tools').hidden = !on; $('regl').setAttribute('aria-expanded', on); }
 function finGuide() { quitter(); S.tab = 'g'; hash(); S.hidden.clear(); if (renderer) setView('ext'); else sync(); drawList(); drawInfo(); }
 document.addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset; if (clicCarnet(b, d)) return;
   if (d.code) { const q = $('codeq'); q.value = d.code; $('coderes').innerHTML = codeRes(d.code); return; }
   if (d.part) { if (d.duCode) S.q = $('q').value = d.duCode; select(d.part); } else if (d.circuit) circuit(d.circuit); else if (d.guide) guide(d.guide); else if (d.guideEssai) { S.guide = null; guide(d.guideEssai); } else if (d.etape) etape(+d.etape);
   else if (d.do === 'gprev') etape(lecteur.i - 1); else if (d.do === 'gnext') etape(lecteur.i + 1); else if (d.do === 'gplay') { lecteur.rejoue(); barre(); } else if (d.do === 'gfin') finGuide(); else if (d.do === 'gliste') apercu();
@@ -296,7 +409,7 @@ document.addEventListener('click', e => {
   else if (d.step) { S.step = +d.step; refresh(); $('info').querySelectorAll('[data-step]').forEach(x => x === b ? x.setAttribute('aria-current', 'step') : x.removeAttribute('aria-current')); const w = S.circuit.w[S.step], a = at3(w[0]), c = at3(w[1]), m = a.clone().lerp(c, .5); fly(m.clone().add(V(.6, .6, -.5).normalize().multiplyScalar(clamp(a.distanceTo(c) * 2.4, 1.1, 6))).toArray(), m.toArray()); }
   else if (d.do === 'close') { S.sel = S.circuit = S.iso = null; if (!S.op) S.op = .1; S.op = Math.max(S.op, .2); sync(); select(null); drawList(); } else if (d.do === 'hide') { S.hidden.add(S.sel); S.iso = null; S.op = Math.max(S.op, .2); sync(); select(null); drawList(); }
   else if (d.do === 'all') { S.hidden.clear(); drawList(); refresh(); } else if (d.do === 'iso') { S.iso = S.iso && S.iso.size === 1 ? null : new Set([S.sel]); S.op = S.iso ? 0 : .1; S.view = ''; sync(); drawInfo(); refresh(); if (renderer) focusPart(S.sel); }
-  else if (/^tab[gpcv]$/.test(b.id)) { S.tab = b.id.slice(3); S.q = $('q').value = ''; drawList(); $('list').scrollTop = 0; } else if (b.id === 'regl') regler(); else if (b.id === 'regl2') { regler(false); $('regl').focus(); }
+  else if (/^tab[gepcv]$/.test(b.id)) { S.tab = b.id.slice(3); motCarnet = copie = ''; ckm = null; hash(S.tab === 'e' ? 'carnet' : ''); S.q = $('q').value = ''; drawList(); $('list').scrollTop = 0; } else if (b.id === 'regl') regler(); else if (b.id === 'regl2') { regler(false); $('regl').focus(); }
   else if (b.id === 'hood') { S.hood = S.hood ? 0 : 1; if (S.op < .1) S.op = .15; sync(); refresh(); } else if (b.id === 'xray') { S.xray = !S.xray; sync(); refresh(); } else if (b.id === 'names') { S.names = !S.names; sync(); dirty = true; }
   else if (b.id === 'run') { S.run = !S.run; if (S.run) { S.xray = true; if (!P3.pistons) return; if (S.view !== 'eng') { S.sel = S.circuit = null; hash(); setView('eng'); drawList(); drawInfo(); } } sync(); refresh(); }
 });
@@ -305,9 +418,9 @@ $('ex').addEventListener('change', () => { if (S.view !== 'eng') return; const [
 $('q').addEventListener('input', e => { S.q = e.target.value; drawList(); }); $('q').addEventListener('keydown', e => { if (e.key === 'Enter') $('list').querySelector('[data-part],[data-guide]')?.click(); });
 document.addEventListener('input', e => { if (e.target.id === 'codeq') $('coderes').innerHTML = codeRes(e.target.value); });
 document.addEventListener('change', e => { if (e.target.id === 'gsuite' && lecteur) lecteur.suite = e.target.checked; else if (e.target.id === 'vues' && e.target.value) vue(e.target.value); });
-addEventListener('keydown', e => { if (S.guide) { if (e.key === 'Escape') return finGuide(); if (/^Arrow(Left|Right)$/.test(e.key) && !e.target.closest('input') && lecteur && lecteur.i >= 0) { e.preventDefault(); const i = lecteur.i + (e.key === 'ArrowRight' ? 1 : -1); if (i < S.guide.etapes.length) etape(i); return; } } if (e.key === 'Escape' && !$('tools').hidden) { regler(false); $('regl').focus(); } else if (e.key === 'Escape' && (S.sel || S.circuit)) { S.iso = null; if (!S.op) S.op = .1; sync(); S.circuit = null; select(null); } if (e.key === '/' && document.activeElement !== $('q')) { e.preventDefault(); $('q').focus(); } });
+addEventListener('keydown', e => { if (S.guide) { if (e.key === 'Escape') return finGuide(); if (/^Arrow(Left|Right)$/.test(e.key) && !e.target.closest('input') && lecteur && lecteur.i >= 0) { e.preventDefault(); const i = lecteur.i + (e.key === 'ArrowRight' ? 1 : -1); if (i < S.guide.etapes.length) etape(i); return; } } if (e.key === 'Escape' && S.carnet) { if (S.carnet.v !== 'form') carnet(); } else if (e.key === 'Escape' && !$('tools').hidden) { regler(false); $('regl').focus(); } else if (e.key === 'Escape' && (S.sel || S.circuit)) { S.iso = null; if (!S.op) S.op = .1; sync(); S.circuit = null; select(null); } if (e.key === '/' && !e.target.closest?.('input,textarea,select')) { e.preventDefault(); $('q').focus(); } });
 
-sync(); drawList(); drawInfo();
+sync(); drawList(); drawInfo(); point();
 if (renderer) {
   build(); spin.forEach(([o]) => o.userData.z0 = o.rotation.z); P3.ventilateur.g.traverse(o => { if (o.userData.fan) fan = o; }); pose();
   const size = () => { const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return; renderer.setSize(w, h); cam.aspect = w / h; cam.setViewOffset(w, h, 0, h * .02, w, h); dirty = true; };
@@ -316,14 +429,14 @@ if (renderer) {
   const mo = new MutationObserver(() => { theme(); refresh(); }); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] }); matchMedia('(prefers-color-scheme:dark)').addEventListener('change', () => { theme(); refresh(); });
   // pointage : on ignore les pièces estompées seulement si une pièce nette est touchée
   const ray = new THREE.Raycaster(), cv = renderer.domElement; let down = null;
-  const hit = e => { const ici = dedans(); if (S.guide || S.op > .9 && hoodNow < .5 && !ici) return null; const r = cv.getBoundingClientRect(); ray.setFromCamera({ x: (e.clientX - r.left) / r.width * 2 - 1, y: 1 - (e.clientY - r.top) / r.height * 2 }, cam); const h = ray.intersectObjects(pick.filter(o => P3[o.userData.id].g.visible)); const o = h.find(x => x.object.material.opacity > .5) || h[0]; if (o && ici) { ray.far = o.distance - .006; const cache = ray.intersectObject(cabin, true).length; ray.far = Infinity; if (cache) return; } return o?.object.userData.id; };
+  const hit = e => { const ici = dedans(); if (S.guide || S.carnet?.v === 'form' || S.op > .9 && hoodNow < .5 && !ici) return null; const r = cv.getBoundingClientRect(); ray.setFromCamera({ x: (e.clientX - r.left) / r.width * 2 - 1, y: 1 - (e.clientY - r.top) / r.height * 2 }, cam); const h = ray.intersectObjects(pick.filter(o => P3[o.userData.id].g.visible)); const o = h.find(x => x.object.material.opacity > .5) || h[0]; if (o && ici) { ray.far = o.distance - .006; const cache = ray.intersectObject(cabin, true).length; ray.far = Infinity; if (cache) return; } return o?.object.userData.id; };
   cv.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; $('aide').hidden = true; });
   cv.addEventListener('pointerup', e => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) { const id = hit(e); if (id) select(id, false); } down = null; });
   let tick = 0; cv.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || e.buttons || e.timeStamp - tick < 40) { if (e.buttons) $('tip').hidden = true; return; } tick = e.timeStamp; const id = hit(e), t = $('tip'), r = stage.getBoundingClientRect(); t.hidden = !id; cv.style.cursor = id ? 'pointer' : 'grab'; if (id) { t.textContent = byId[id].n; t.style.left = Math.min(e.clientX - r.left + 14, r.width - t.offsetWidth - 6) + 'px'; t.style.top = e.clientY - r.top + 16 + 'px'; } });
   cv.addEventListener('pointerleave', () => $('tip').hidden = true);
-  const start = d => { const h = location.hash.slice(1), gd = (d && d.guide) || h.startsWith('guide-') && h.slice(6); if (GUIDES.some(g => g.id === gd)) { refresh(); return guide(gd); } const id = byId[d && d.sel] ? d.sel : byId[h] ? h : null; if (d && d.color) S.color = d.color; if (d && CIRCUITS.some(c => c.id === d.circuit)) circuit(d.circuit); else if (id) select(id); else refresh(); };
-  const hot = window.claude?.hot; hot?.snapshot?.(() => ({ guide: S.guide && S.guide.id, sel: S.sel, circuit: S.circuit && S.circuit.id, color: S.color })); hot?.ready ? hot.ready(start) : start(hot?.data);
-  addEventListener('hashchange', () => { const h = location.hash.slice(1); if (byId[h] && h !== S.sel) select(h); else if (h.startsWith('guide-') && GUIDES.some(g => g.id === h.slice(6)) && (!S.guide || S.guide.id !== h.slice(6))) guide(h.slice(6)); });
+  const start = d => { const h = location.hash.slice(1), gd = (d && d.guide) || h.startsWith('guide-') && h.slice(6); if (GUIDES.some(g => g.id === gd)) { refresh(); return guide(gd); } if (d && d.carnet || h === 'carnet' || d && d.ckm) { refresh(); ckm = d && d.ckm || null; return carnet(d && d.carnet); } const id = byId[d && d.sel] ? d.sel : byId[h] ? h : null; if (d && d.color) S.color = d.color; if (d && CIRCUITS.some(c => c.id === d.circuit)) circuit(d.circuit); else if (id) select(id); else refresh(); };
+  const hot = window.claude?.hot; hot?.snapshot?.(() => ({ guide: S.guide && S.guide.id, sel: S.sel, circuit: S.circuit && S.circuit.id, color: S.color, carnet: S.carnet, ckm })); hot?.ready ? hot.ready(start) : start(hot?.data);
+  addEventListener('hashchange', () => { const h = location.hash.slice(1); if (h === 'carnet') { if (S.tab !== 'e' || S.carnet) carnet(); } else if (byId[h] && h !== S.sel) select(h); else if (h.startsWith('guide-') && GUIDES.some(g => g.id === h.slice(6)) && (!S.guide || S.guide.id !== h.slice(6))) guide(h.slice(6)); });
   requestAnimationFrame(loop);
 }
 }

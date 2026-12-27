@@ -78,6 +78,9 @@ const SRC = {
   xn: ['CarVerif : rénover des phares jaunis, notices GS27 et Meguiar\'s', 'https://carverif.fr/blogs/tutoriels/nettoyer-phares-jaunis', 'CarVerif, notices de kits'],
   xa: ['Mister Auto : rénover des phares opaques', 'https://www.mister-auto.com/blog/do-it-yourself/comment-renover-des-phares-de-voiture-devenus-opaques/', 'Mister Auto'],
   xp: ['Pièces et Pneus : poncer et vernir un phare', 'https://blog.piecesetpneus.com/?p=159811', 'Pièces et Pneus'],
+  ye: ["Garagetrust : plan d'entretien de la Yaris III, moteur 2NR-FKE", 'https://garagetrust.fr/plans-entretien/toyota/yaris', 'Garagetrust, moteur 2NR-FKE'],
+  yt: ["Toyota France : fréquence d'entretien, questions fréquentes", 'https://www.toyota.fr/informations/faq/informations-techniques', 'Toyota France'],
+  y2: ["Calendrier d'entretien Toyota pour l'Europe, Yaris de 2005 à 2011 (PDF, en anglais)", 'https://www.gerritspeek.nl/auto/diversen/yaris_maintenance_schedule.pdf', 'Calendrier Toyota Europe, Yaris 2005–2011'],
   bk: ['Brembo : freins de la Yaris III 1.5 essence, 82 kW (en anglais)', 'https://www.bremboparts.com/europe/en/catalogue/toyota-yaris-p13-1-5-nsp131/000126889-1', 'Brembo'],
   at: ["Motorwise : données d'atelier 2NR-FKE 2017–2020", 'https://motorwise.io/articles/specs/toyota/yaris/1-5-vvt-i-2017-2020/', 'Motorwise'],
 };
