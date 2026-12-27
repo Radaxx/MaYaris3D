@@ -5,4 +5,4 @@ publication/
 sauvegarde-*/
 blender/lots/
 *.blend1
-_sonde.js
+_sonde*
