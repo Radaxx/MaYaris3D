@@ -16,11 +16,11 @@ const bobinesSeparees = () => { // les quatre bobines du modèle, coupées une �
 
 GUIDES.push(
   {
-    id: 'inspection', n: 'Inspecter avant le contrôle technique', duree: '45 min', niveau: 'Facile', p: ['phares', 'feuxar', 'roues', 'freins', 'essuie', 'ligne', 'combine', 'klaxon'], op: 1, libre: 1, cam: [[3.9, 1.7, -3.5], [.1, .6, 0]], src: ['sp', 'ec', 'ty', 'at'],
+    id: 'inspection', n: 'Inspecter avant le contrôle technique', duree: '45 min', niveau: 'Facile', p: ['phares', 'feuxar', 'roues', 'freins', 'essuie', 'ligne', 'combine', 'klaxon'], op: 1, libre: 1, cam: [[3.9, 1.7, -3.5], [.1, .6, 0]], src: ['sp', 'ec', 'ty', 'bk'],
     t: "Un tour de la voiture dans l'ordre, pour repérer chez vous ce qui peut coûter une contre-visite. Les pneus, la suspension, l'éclairage, la pollution et les freins en causent le plus.",
     outils: ['Une personne pour vous aider aux feux, ou un mur clair', "Jauge d'usure de pneu", 'Manomètre', 'Lampe de poche', 'Lecteur OBD, si vous en avez un'], pieces: ['Aucune'],
     avant: "Voiture à plat, frein à main serré, moteur arrêté. Ne vous glissez jamais sous une voiture tenue par un cric : une lampe et un genou à terre suffisent ici.",
-    valeurs: [['Points contrôlés', '133', 'sp'], ['Validité', '2 ans', 'sp'], ['Contre-visite', 'dans les 2 mois', 'sp'], ['Amende sans contrôle valide', '135 € le plus souvent', 'sp'], ['Voitures en contre-visite, 2025', '18,9 %', 'ec'], ['Disque avant, mini', '19 mm', 'at']],
+    valeurs: [['Points contrôlés', '133', 'sp'], ['Validité', '2 ans', 'sp'], ['Contre-visite', 'dans les 2 mois', 'sp'], ['Amende sans contrôle valide', '135 € le plus souvent', 'sp'], ['Voitures en contre-visite, 2025', '18,9 %', 'ec'], ['Disque avant, mini', '20 mm', 'bk']],
     scene(h) {
       const d = (x, y, z) => [[x, y, -z], [x, y, z]];
       halos(h, 'croise', 'blanc', d(1.80, .765, .57), .30); halos(h, 'cligav', 'orange', d(1.68, .835, .63), .18); halos(h, 'cligretro', 'orange', [[.74, 1.033, -1.02], [.74, 1.033, 1.02]], .10);

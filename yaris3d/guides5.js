@@ -15,7 +15,7 @@ const translucide = m => { const n = m.clone(); n.transparent = true; n.opacity 
     id: 'freinmain', n: 'Régler le frein à main', duree: '1 h', niveau: 'Moyen', p: ['freins'], op: 1, cab: 1, cam: [[-.36, 1.06, .02], [.02, .52, -.05]], src: ['fm', 'fi', 'fk', 'fy', 'at'],
     t: "Un levier qui monte trop haut ne tient plus la voiture en pente. On contrôle d'abord les garnitures, puis on tend le câble par un écrou caché sous la console.",
     outils: ['2 clés plates de 10', 'Tournevis et outil à clips', 'Lampe', 'Cric, 2 chandelles, 4 cales'], pieces: ["Aucune ; un écrou de réglage neuf si vous l'avez retiré de sa tige"],
-    avant: "Pour une Yaris à frein à main à levier et tambours arrière. Frein à main desserré, seules les cales retiennent la voiture : sol plat, roues avant calées des deux côtés.",
+    avant: "Pour une Yaris à frein à main à levier et tambours arrière. Votre moteur existe aussi avec des disques arrière : regardez à travers la jante avant de commencer. Frein à main desserré, seules les cales retiennent la voiture : sol plat, roues avant calées des deux côtés.",
     valeurs: [['Course du levier, Yaris 2020 et après', '5 à 8 crans', 'fm'], ['Course, autre manuel Toyota', '6 à 9 crans', 'fi'], ['Force sur le levier', '200 N, soit 20 kg', 'fm'], ['Contre-écrou, même manuel', '5,4 N·m', 'fi'], ['Écrous de roue', '103 N·m', 'at']],
     cache: ['roues'],
     scene(h) {
